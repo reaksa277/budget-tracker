@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Budget Tracker</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <h1>Income & Expense Tracker</h1>
+      <p class="subtitle">
+        Track balance, categorize transactions, and visualize your history.
+      </p>
+    </header>
+
+    <main class="container">
+      <section class="card">
+        <h2>Add Transaction</h2>
+        <form id="txForm" class="form-grid">
+          <div class="field">
+            <label>Type</label>
+            <div class="pill-group">
+              <label class="pill">
+                <input type="radio" name="type" value="income" checked /> Income
+              </label>
+              <label class="pill">
+                <input type="radio" name="type" value="expense" /> Expense
+              </label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="amount">Amount</label>
+            <input
+              id="amount"
+              name="amount"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="category">Category</label>
+            <input
+              id="category"
+              name="category"
+              list="categoryList"
+              placeholder="e.g., salary, food, transport"
+              required
+            />
+            <datalist id="categoryList">
+              <option value="salary"></option>
+              <option value="food"></option>
+              <option value="transport"></option>
+              <option value="rent"></option>
+              <option value="entertainment"></option>
+              <option value="freelance"></option>
+              <option value="utilities"></option>
+            </datalist>
+          </div>
+          <div class="field">
+            <label for="note">Note</label>
+            <input
+              id="note"
+              name="note"
+              type="text"
+              placeholder="Optional note (e.g., 'Lunch at cafe')"
+            />
+          </div>
+          <div class="field">
+            <label for="date">Date</label>
+            <input id="date" name="date" type="date" />
+          </div>
+          <div class="actions">
+            <button class="btn primary" type="submit">Add Transaction</button>
+            <button class="btn" type="reset">Reset</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card summary">
+        <div class="summary-item">
+          <span class="label">Balance</span>
+          <span id="balance" class="value">0.00</span>
+        </div>
+        <div class="summary-item">
+          <span class="label">Income</span>
+          <span id="income" class="value income">0.00</span>
+        </div>
+        <div class="summary-item">
+          <span class="label">Expenses</span>
+          <span id="expenses" class="value expense">0.00</span>
+        </div>
+        <div id="statusBadge" class="badge hidden">Negative Balance</div>
+      </section>
+
+      <!-- FILTERS -->
+      <section class="card">
+        <h2>Filters</h2>
+        <div class="filters">
+          <div class="pill-group">
+            <button class="pill" data-type="all">All</button>
+            <button class="pill" data-type="income">Income</button>
+            <button class="pill" data-type="expense">Expense</button>
+          </div>
+          <div class="category-chips" id="categoryChips">
+            <!-- Category chips injected here -->
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>History</h2>
+        <ul id="txList" class="tx-list">
+          <!-- Transactions render here -->
+        </ul>
+      </section>
+    </main>
+
+    <script>
+      const myform = document.getElementById("txForm");
+      const txList = document.getElementById("txList");
+
+      const balanceEl = document.getElementById("balance");
+      const incomeEl = document.getElementById("income");
+      const expenseEl = document.getElementById("expenses");
+      const statusBadge = document.getElementById("statusBadge");
+
+      const createTransactionStore = () => {
+        let transactions = [];
+
+        const add = (tx) => {
+          transactions = [...transactions, tx];
+          return transactions;
+        };
+
+        const getAll = () => transactions;
+
+        const getSummary = () => {
+          const income = transactions
+            .filter((t) => t.type === "income")
+            .reduce((sum, t) => sum + t.amount, 0);
+
+          const expense = transactions
+            .filter((t) => t.type === "expense")
+            .reduce((sum, t) => sum + t.amount, 0);
+
+          return {
+            income,
+            expense,
+            balance: income - expense,
+          };
+        };
+
+        return { add, getAll, getSummary };
+      };
+
+      const store = createTransactionStore();
+
+      const formatMoney = (amount) => amount.toFixed(2);
+
+      const createTransaction = (type, amount, category, ...rest) => ({
+        id: Date.now(),
+        type,
+        amount: Number(amount),
+        category,
+        note: rest[0] ?? "",
+        date: rest[1] ?? new Date().toISOString().split("T")[0],
+      });
+
+      const renderList = (items, renderFn) => {
+        txList.innerHTML = "";
+        items.forEach(renderFn);
+      };
+
+      const renderTransaction = (txt) => {
+        const li = document.createElement("li");
+        li.className = `tx-item ${txt.type}`;
+
+        li.innerHTML = `
+          <div>
+            <strong>${txt.category}</strong>
+            <small>${txt.note || ""}</small>
+            <small>${txt.date}</small>
+          </div>
+
+          <span>
+            ${(txt.type === "income" ? "+" : "-")}${formatMoney(txt.amount)}
+          </span>
+        `;
+
+        txList.appendChild(li);
+      };
+
+      // update summary
+      const updateSummary = () => {
+        const { income, expense, balance } = store.getSummary();
+
+        incomeEl.textContent = formatMoney(income);
+        expenseEl.textContent = formatMoney(expense);
+        balanceEl.textContent = formatMoney(balance);
+
+        statusBadge.classList.toggle("hidden", balance >= 0);
+      };
+
+      // form submit
+      myform.addEventListener("submit", (e) => {
+        e.preventDefault();
+
+        const formData = new FormData(myform);
+
+        const type = formData.get("type");
+        const amount = parseFloat(formData.get("amount"));
+        const category = formData.get("category");
+        const note = formData.get("note");
+        const date = formData.get("date");
+        
+
+        if (isNaN(amount) || amount <= 0) {
+          alert("Amount must be greater than 0");
+          return;
+        }
+
+        const transaction = createTransaction(
+          type,
+          amount,
+          category,
+          note,
+          date
+        );
+
+        store.add(transaction);
+
+        renderList(store.getAll(), renderTransaction);
+        updateSummary();
+
+        myform.reset();
+      });
+
+      updateSummary();
+    </script>
+  </body>
+</html>
